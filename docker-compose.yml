@@ -1,0 +1,36 @@
+x-app: &app
+  build: .
+  image: cloudsentry:local
+  restart: always
+  environment: &env
+    DATABASE_URL: postgresql://sentry:sentry@postgres:5432/sentry
+    REDIS_URL: redis://redis:6379/0
+    API_URL: http://api:8000
+    CHAOS_ENABLED: "true"
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  worker:
+    <<: *app
+    command: ["python", "-m", "cloudsentry.worker.main"]
+  monitor:
+    <<: *app
+    command: ["uvicorn", "cloudsentry.monitor.main:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports: ["127.0.0.1:8080:8080"]
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: sentry, POSTGRES_PASSWORD: sentry, POSTGRES_DB: sentry }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U sentry"], interval: 3s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 10 }
