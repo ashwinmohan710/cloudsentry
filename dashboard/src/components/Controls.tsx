@@ -33,7 +33,7 @@ export default function Controls({ faults, enabled }: { faults: ActiveFault[]; e
     });
 
   return (
-    <section className="card">
+    <section className="card controls" id="tests">
       <h2>Failure tests</h2>
       <p className="hint">{enabled ? "Each test ends on its own after 30 seconds." : "Disabled in this environment."}</p>
       <div className="tests">

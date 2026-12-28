@@ -9,7 +9,7 @@ export default function Logs() {
   const { data, error } = usePoll<LogEntry[]>(`/api/logs?limit=80&service=${service}&level=${level}`, 2000);
 
   return (
-    <section className="card">
+    <section className="card" id="logs">
       <header className="row">
         <h2>Logs</h2>
         <div className="filters">

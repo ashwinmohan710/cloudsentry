@@ -3,7 +3,7 @@ import { clock, duration } from "../format";
 
 export default function Incidents({ incidents }: { incidents: Incident[] }) {
   return (
-    <section className="card">
+    <section className="card" id="incidents">
       <h2>Incidents</h2>
       {incidents.length === 0 ? (
         <p className="empty">No incidents recorded. Run a failure test to see detection and recovery.</p>

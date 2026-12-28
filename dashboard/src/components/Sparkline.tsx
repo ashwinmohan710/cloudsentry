@@ -1,23 +1,18 @@
 import type { Sample } from "../api";
 
+const SLOTS = 40;
 const WIDTH = 240;
-const HEIGHT = 44;
-const SLOTS = 60;
 
+/** One block per health check, newest on the right. */
 export default function Sparkline({ samples }: { samples: Sample[] }) {
-  const peak = Math.max(50, ...samples.map((s) => s.latency_ms));
+  const recent = samples.slice(-SLOTS);
   const step = WIDTH / SLOTS;
-  const offset = SLOTS - samples.length;
   return (
-    <svg className="spark" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" role="img" aria-label="Recent probe latency">
-      {samples.map((sample, i) => {
-        const height = sample.ok ? Math.max(3, (sample.latency_ms / peak) * HEIGHT) : HEIGHT;
-        const tone = !sample.ok ? "bad" : sample.latency_ms > 500 ? "slow" : "good";
-        return (
-          <rect key={sample.ts} className={tone} x={(offset + i) * step} y={HEIGHT - height} width={step - 1} height={height}>
-            <title>{sample.ok ? `${sample.latency_ms} ms` : "failed"}</title>
-          </rect>
-        );
+    <svg className="strip" viewBox={`0 0 ${WIDTH} 22`} preserveAspectRatio="none" role="img" aria-label="Recent health checks">
+      {Array.from({ length: SLOTS }, (_, i) => {
+        const sample = recent[i - (SLOTS - recent.length)];
+        const tone = !sample ? "none" : !sample.ok ? "bad" : sample.latency_ms > 500 ? "slow" : "good";
+        return <rect key={i} className={tone} x={i * step} y="0" width={step - 2} height="22" rx="1.5" />;
       })}
     </svg>
   );
