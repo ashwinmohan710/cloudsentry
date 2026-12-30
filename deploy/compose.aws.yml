@@ -1,0 +1,82 @@
+# Production stack on the EC2 host. Values come from the .env file written by deploy.sh.
+x-app: &app
+  image: ${IMAGE}
+  restart: always
+  environment:
+    DATABASE_URL: postgresql://sentry:${DB_PASSWORD}@postgres:5432/sentry
+    REDIS_URL: redis://redis:6379/0
+    API_URL: http://api:8000
+    CHAOS_ENABLED: ${CHAOS_ENABLED:-false}
+    ALERT_TOPIC_ARN: ${ALERT_TOPIC_ARN}
+    AWS_DEFAULT_REGION: ${AWS_REGION}
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  api:
+    <<: *app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+      start_interval: 3s
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /cloudsentry
+        awslogs-stream: api
+  worker:
+    <<: *app
+    command: ["python", "-m", "cloudsentry.worker.main"]
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /cloudsentry
+        awslogs-stream: worker
+  monitor:
+    <<: *app
+    command: ["uvicorn", "cloudsentry.monitor.main:app", "--host", "0.0.0.0", "--port", "8080"]
+    ports: ["80:8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8080/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+      start_interval: 3s
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /cloudsentry
+        awslogs-stream: monitor
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment: { POSTGRES_USER: sentry, POSTGRES_PASSWORD: "${DB_PASSWORD}", POSTGRES_DB: sentry }
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U sentry"], interval: 10s, retries: 10 }
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /cloudsentry
+        awslogs-stream: postgres
+  redis:
+    image: redis:7-alpine
+    restart: always
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 10s, retries: 10 }
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION}
+        awslogs-group: /cloudsentry
+        awslogs-stream: redis
+
+volumes:
+  pgdata:

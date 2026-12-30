@@ -22,9 +22,9 @@ the system detects problems and recovers.
 - Structured JSON logs from every service, searchable by service and level
 - Failure tests: slow responses, server errors, connection pool exhaustion, stalled worker, process crashes
 - Prometheus metrics at `/metrics`
-- Terraform for AWS: ECS Fargate, ALB, RDS, ElastiCache, ECR, Secrets Manager, CloudWatch, SNS,
-  Lambda and S3, with scoped IAM roles
-- GitHub Actions for linting, tests, Terraform validation and a Docker Compose integration test
+- Terraform for AWS: EC2, ECR, CloudFront, CloudWatch, SNS, Lambda and S3, with scoped IAM roles
+- GitHub Actions for linting, tests, Terraform validation, a Docker Compose integration test and
+  build and deploy to AWS
 
 ## Run it
 
@@ -52,8 +52,16 @@ pytest
 python scripts/smoke.py http://localhost:8080
 ```
 
-## Deploying to AWS
+## AWS
 
-The Terraform in `infra/terraform` and the manual `Deploy` workflow describe the AWS setup. It has
-been validated but not yet deployed. The dashboard has no user accounts, so access is limited to
-`allowed_cidr` and failure tests are off by default in AWS.
+`infra/terraform` provisions one EC2 instance behind CloudFront, an ECR repository, incident
+alerting (SNS, Lambda, S3), CloudWatch log groups and scoped IAM roles. The API, worker, monitor,
+PostgreSQL and Redis run on the instance with `deploy/compose.aws.yml`.
+
+Each push to `main` runs the `Deploy` workflow: tests, image build, push to ECR and a rollout
+through Systems Manager. GitHub signs in with OIDC, so no AWS keys are stored.
+
+The dashboard has no user accounts, so failure tests are turned off on the public deployment.
+
+`infra/terraform-ecs` is a larger ECS Fargate, RDS and ElastiCache design. It has been validated
+but not deployed.

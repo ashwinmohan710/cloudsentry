@@ -5,26 +5,15 @@ variable "name" {
 
 variable "region" {
   type    = string
-  default = "us-east-1"
+  default = "us-east-2"
 }
 
-variable "image_tag" {
+variable "instance_type" {
   type    = string
-  default = "latest"
+  default = "t3.micro"
 }
 
-variable "allowed_cidr" {
-  description = "Network allowed to reach the dashboard, for example your own IP as x.x.x.x/32."
-  type        = string
-
-  validation {
-    condition     = can(cidrhost(var.allowed_cidr, 0))
-    error_message = "allowed_cidr must be a valid CIDR block."
-  }
-}
-
-variable "chaos_enabled" {
-  description = "Allow failure injection from the dashboard."
-  type        = bool
-  default     = false
+variable "github_owner" {
+  type    = string
+  default = "ashwinmohan710"
 }
